@@ -43,5 +43,13 @@
   "dark": "Koyu",
   "english": "English",
   "turkish": "Türkçe",
-  "preferencesError": "Tercihiniz kaydedilemedi."
+  "preferencesError": "Tercihiniz kaydedilemedi.",
+  "badgeOffline": "Çevrimdışı çalışır",
+  "badgePrivate": "Cihazınızda kalır",
+  "networkDetailsHelp": "Misafirin bağlanması için gereken her şey.",
+  "hiddenHelp": "Ağ adını yayınlamıyorsa bunu açın.",
+  "scanToJoin": "Bağlanmak için okutun",
+  "savedNetworkHelp": "Bu cihazın güvenli deposunda şifreli tutulur.",
+  "appearanceHelp": "Cihazınıza uyun ya da sabit bir görünüm seçin.",
+  "languageHelp": "Uygulamanın tüm ekranlarında kullanılır."
 }

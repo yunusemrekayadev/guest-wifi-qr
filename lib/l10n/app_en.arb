@@ -50,5 +50,13 @@
   "dark": "Dark",
   "english": "English",
   "turkish": "Türkçe",
-  "preferencesError": "Your preference could not be saved."
+  "preferencesError": "Your preference could not be saved.",
+  "badgeOffline": "Works offline",
+  "badgePrivate": "Stays on your device",
+  "networkDetailsHelp": "Everything a guest needs to connect.",
+  "hiddenHelp": "Turn on if the network does not broadcast its name.",
+  "scanToJoin": "Scan to join",
+  "savedNetworkHelp": "Kept encrypted in this device's secure storage.",
+  "appearanceHelp": "Match your device or pick a fixed look.",
+  "languageHelp": "Used for every screen in the app."
 }

@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../core/theme.dart';
+
 import '../domain/network_repository.dart';
 import '../domain/wifi_network.dart';
 import 'wifi_controller.dart';
@@ -82,10 +84,12 @@ class _WifiHomeState extends State<WifiHome> {
     String title,
     String description,
     String action,
+    IconData icon,
   ) async =>
       await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          icon: Icon(icon),
           title: Text(title),
           content: Text(description),
           actions: [
@@ -106,7 +110,12 @@ class _WifiHomeState extends State<WifiHome> {
     final controller = context.read<WifiController>();
     final s = context.strings;
     if (controller.saved != null &&
-        !await _confirm(s.savedNetwork, s.confirmReplace, s.replace)) {
+        !await _confirm(
+          s.savedNetwork,
+          s.confirmReplace,
+          s.replace,
+          Icons.swap_horiz_rounded,
+        )) {
       return;
     }
     if (!mounted || !identical(controller.visible, network)) return;
@@ -126,7 +135,13 @@ class _WifiHomeState extends State<WifiHome> {
     final controller = context.read<WifiController>();
     final saved = controller.saved;
     final s = context.strings;
-    if (!await _confirm(s.forget, s.confirmForget, s.remove) || !mounted) {
+    if (!await _confirm(
+          s.forget,
+          s.confirmForget,
+          s.remove,
+          Icons.delete_outline_rounded,
+        ) ||
+        !mounted) {
       return;
     }
     final result = await controller.forget();
@@ -148,27 +163,29 @@ class _WifiHomeState extends State<WifiHome> {
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
-    final theme = Theme.of(context);
     final controller = context.watch<WifiController>();
     return WifiPage(
       title: s.appTitle,
+      showLogo: true,
       actions: [
-        TextButton(
+        TextButton.icon(
           onPressed: () => context.push('/settings'),
-          child: Text(s.settings),
+          icon: const Icon(Icons.tune_rounded, size: 20),
+          label: Text(s.settings),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 12),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            s.intro,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+          HeroBanner(
+            headline: s.intro,
+            badges: [
+              (Icons.cloud_off_rounded, s.badgeOffline),
+              (Icons.shield_outlined, s.badgePrivate),
+            ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
           LayoutBuilder(
             builder: (context, constraints) {
               final input = _networkForm(controller);
@@ -178,18 +195,18 @@ class _WifiHomeState extends State<WifiHome> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: input),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 20),
                     Expanded(child: preview),
                   ],
                 );
               }
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [input, const SizedBox(height: 16), preview],
+                children: [input, const SizedBox(height: 20), preview],
               );
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           _savedPanel(controller),
         ],
       ),
@@ -198,91 +215,126 @@ class _WifiHomeState extends State<WifiHome> {
 
   Widget _networkForm(WifiController controller) {
     final s = context.strings;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(19),
-        child: Form(
-          key: _form,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                s.networkDetails,
-                style: Theme.of(context).textTheme.titleLarge,
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return SectionCard(
+      title: s.networkDetails,
+      subtitle: s.networkDetailsHelp,
+      icon: Icons.router_outlined,
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _ssid,
+              enabled: !controller.busy,
+              autocorrect: false,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: s.ssid,
+                prefixIcon: const Icon(Icons.wifi_rounded),
               ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _ssid,
-                enabled: !controller.busy,
-                autocorrect: false,
-                textInputAction: TextInputAction.next,
-                decoration: InputDecoration(labelText: s.ssid),
-                validator: (value) =>
-                    WifiNetwork.validSsid(value ?? '') ? null : s.invalidSsid,
-                onChanged: (_) => _hideQr(),
-              ),
-              const SizedBox(height: 16),
-              InputDecorator(
-                decoration: InputDecoration(labelText: s.security),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<WifiSecurity>(
-                    isExpanded: true,
-                    isDense: true,
-                    value: _security,
-                    items: [
-                      DropdownMenuItem(
-                        value: WifiSecurity.personal,
-                        child: Text(s.protectedNetwork),
-                      ),
-                      DropdownMenuItem(
-                        value: WifiSecurity.open,
-                        child: Text(s.openNetwork),
-                      ),
-                    ],
-                    onChanged: controller.busy
-                        ? null
-                        : (value) {
-                            if (value == null || _security == value) return;
-                            setState(() {
-                              _security = value;
-                              _passwordShown = false;
-                              if (value == WifiSecurity.open) _password.clear();
-                            });
-                            _hideQr();
-                          },
-                  ),
+              validator: (value) =>
+                  WifiNetwork.validSsid(value ?? '') ? null : s.invalidSsid,
+              onChanged: (_) => _hideQr(),
+            ),
+            const SizedBox(height: 14),
+            InputDecorator(
+              decoration: InputDecoration(
+                labelText: s.security,
+                prefixIcon: Icon(
+                  _security == WifiSecurity.personal
+                      ? Icons.lock_outline_rounded
+                      : Icons.lock_open_rounded,
                 ),
               ),
-              if (_security == WifiSecurity.personal) ...[
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _password,
-                  enabled: !controller.busy,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  obscureText: !_passwordShown,
-                  decoration: InputDecoration(
-                    labelText: s.password,
-                    suffixIcon: IconButton(
-                      tooltip: _passwordShown ? s.hidePassword : s.showPassword,
-                      icon: Icon(
-                        _passwordShown
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
-                      onPressed: () =>
-                          setState(() => _passwordShown = !_passwordShown),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<WifiSecurity>(
+                  isExpanded: true,
+                  isDense: true,
+                  borderRadius: BorderRadius.circular(16),
+                  icon: const Icon(Icons.expand_more_rounded),
+                  value: _security,
+                  items: [
+                    DropdownMenuItem(
+                      value: WifiSecurity.personal,
+                      child: Text(s.protectedNetwork),
                     ),
-                  ),
-                  validator: (value) => WifiNetwork.validPassword(value ?? '')
+                    DropdownMenuItem(
+                      value: WifiSecurity.open,
+                      child: Text(s.openNetwork),
+                    ),
+                  ],
+                  onChanged: controller.busy
                       ? null
-                      : s.invalidPassword,
-                  onChanged: (_) => _hideQr(),
+                      : (value) {
+                          if (value == null || _security == value) return;
+                          setState(() {
+                            _security = value;
+                            _passwordShown = false;
+                            if (value == WifiSecurity.open) _password.clear();
+                          });
+                          _hideQr();
+                        },
                 ),
-              ],
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _security == WifiSecurity.personal
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: TextFormField(
+                        controller: _password,
+                        enabled: !controller.busy,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        obscureText: !_passwordShown,
+                        decoration: InputDecoration(
+                          labelText: s.password,
+                          prefixIcon: const Icon(Icons.key_rounded),
+                          suffixIcon: IconButton(
+                            tooltip: _passwordShown
+                                ? s.hidePassword
+                                : s.showPassword,
+                            icon: Icon(
+                              _passwordShown
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                            onPressed: () => setState(
+                              () => _passwordShown = !_passwordShown,
+                            ),
+                          ),
+                        ),
+                        validator: (value) =>
+                            WifiNetwork.validPassword(value ?? '')
+                            ? null
+                            : s.invalidPassword,
+                        onChanged: (_) => _hideQr(),
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+            const SizedBox(height: 14),
+            Material(
+              color: colors.surfaceContainer.withValues(alpha: 0.6),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: colors.outlineVariant),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: SwitchListTile(
+                contentPadding: const EdgeInsets.fromLTRB(12, 2, 10, 2),
+                secondary: Icon(
+                  Icons.visibility_off_outlined,
+                  color: colors.onSurfaceVariant,
+                ),
                 title: Text(s.hidden),
+                subtitle: Text(s.hiddenHelp),
                 value: _hidden,
                 onChanged: controller.busy
                     ? null
@@ -291,14 +343,14 @@ class _WifiHomeState extends State<WifiHome> {
                         _hideQr();
                       },
               ),
-              const SizedBox(height: 7),
-              FilledButton.icon(
-                onPressed: controller.busy ? null : _generate,
-                icon: const Icon(Icons.qr_code_2),
-                label: Text(s.generate),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: controller.busy ? null : _generate,
+              icon: const Icon(Icons.qr_code_2_rounded),
+              label: Text(s.generate),
+            ),
+          ],
         ),
       ),
     );
@@ -308,73 +360,216 @@ class _WifiHomeState extends State<WifiHome> {
     final s = context.strings;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final palette = WifiPalette.of(context);
     final network = controller.visible;
     final saved = controller.saved;
     final alreadySaved =
         network != null && saved != null && network.sameDetails(saved);
-    return Card(
+    return KeyedSubtree(
       key: _preview,
-      color: colors.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(19),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              s.preview,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: colors.onPrimaryContainer,
+      child: SectionCard(
+        title: s.preview,
+        subtitle: network == null ? s.previewEmpty : s.previewHelp,
+        icon: Icons.qr_code_2_rounded,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          switchInCurve: Curves.easeOutCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(
+              scale: Tween(begin: 0.97, end: 1.0).animate(animation),
+              child: child,
+            ),
+          ),
+          child: network == null
+              ? _qrPlaceholder(colors)
+              : Column(
+                  key: ValueKey(network),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _qrTicket(network),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        if (alreadySaved)
+                          FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              disabledBackgroundColor: palette.successContainer,
+                              disabledForegroundColor: palette.success,
+                            ),
+                            icon: const Icon(Icons.verified_rounded),
+                            onPressed: null,
+                            label: Text(s.savedOnDevice),
+                          )
+                        else
+                          FilledButton.tonalIcon(
+                            icon: const Icon(Icons.lock_outline_rounded),
+                            onPressed:
+                                controller.busy || controller.loadIssue != null
+                                ? null
+                                : () => _save(network),
+                            label: Text(s.secureSave),
+                          ),
+                        TextButton.icon(
+                          onPressed: controller.hideQr,
+                          icon: const Icon(Icons.close_rounded, size: 20),
+                          label: Text(s.hideQr),
+                        ),
+                      ],
+                    ),
+                    if (_saveIssue case final issue?) ...[
+                      const SizedBox(height: 12),
+                      StatusBanner(
+                        message: networkIssueText(s, issue),
+                        tone: BannerTone.danger,
+                      ),
+                    ],
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _qrPlaceholder(ColorScheme colors) => Container(
+    key: const ValueKey('empty'),
+    height: 220,
+    decoration: BoxDecoration(
+      color: colors.surfaceContainer.withValues(alpha: 0.6),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: colors.outlineVariant, width: 1.5),
+    ),
+    child: Center(
+      child: ExcludeSemantics(
+        child: Icon(
+          Icons.qr_code_scanner_rounded,
+          size: 88,
+          color: colors.onSurfaceVariant.withValues(alpha: 0.35),
+        ),
+      ),
+    ),
+  );
+
+  Widget _qrTicket(WifiNetwork network) {
+    final s = context.strings;
+    final theme = Theme.of(context);
+    const ink = Color(0xff0f172a);
+    const muted = Color(0xff64748b);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xffe2e8f0)),
+            boxShadow: [
+              BoxShadow(
+                color: WifiBrand.blue.withValues(alpha: 0.18),
+                blurRadius: 28,
+                offset: const Offset(0, 12),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              network == null ? s.previewEmpty : s.previewHelp,
-              style: TextStyle(color: colors.onPrimaryContainer),
-            ),
-            if (network != null) ...[
-              const SizedBox(height: 14),
-              Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: QrImageView(
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) => QrImageView(
                     data: network.qrPayload,
                     version: QrVersions.auto,
                     errorCorrectionLevel: QrErrorCorrectLevel.M,
                     backgroundColor: Colors.white,
-                    size: 260,
-                    padding: const EdgeInsets.all(34),
+                    eyeStyle: const QrEyeStyle(
+                      eyeShape: QrEyeShape.square,
+                      color: ink,
+                    ),
+                    dataModuleStyle: const QrDataModuleStyle(
+                      dataModuleShape: QrDataModuleShape.square,
+                      color: ink,
+                    ),
+                    size: constraints.maxWidth.clamp(160, 260).toDouble(),
+                    padding: const EdgeInsets.all(14),
                     semanticsLabel: s.qrAccessibility(network.ssid),
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    icon: Icon(alreadySaved ? Icons.check : Icons.lock_outline),
-                    onPressed:
-                        controller.busy ||
-                            alreadySaved ||
-                            controller.loadIssue != null
-                        ? null
-                        : () => _save(network),
-                    label: Text(alreadySaved ? s.savedOnDevice : s.secureSave),
-                  ),
-                  TextButton(
-                    onPressed: controller.hideQr,
-                    child: Text(s.hideQr),
-                  ),
-                ],
-              ),
-              if (_saveIssue case final issue?)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(networkIssueText(s, issue)),
+                const SizedBox(height: 6),
+                const Divider(color: Color(0xffe2e8f0)),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        gradient: WifiBrand.gradient,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(
+                        Icons.wifi_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.scanToJoin,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: muted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            network.ssid,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ExcludeSemantics(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (network.hidden)
+                            const Padding(
+                              padding: EdgeInsets.only(left: 6),
+                              child: Icon(
+                                Icons.visibility_off_outlined,
+                                size: 18,
+                                color: muted,
+                              ),
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Icon(
+                              network.security == WifiSecurity.personal
+                                  ? Icons.lock_rounded
+                                  : Icons.lock_open_rounded,
+                              size: 18,
+                              color: muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-            ],
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -382,54 +577,114 @@ class _WifiHomeState extends State<WifiHome> {
 
   Widget _savedPanel(WifiController controller) {
     final s = context.strings;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final palette = WifiPalette.of(context);
     final saved = controller.saved;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(19),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(s.savedNetwork, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 6),
-            if (controller.busy) const LinearProgressIndicator(),
-            if (controller.loadIssue case final issue?) ...[
-              Text(networkIssueText(s, issue)),
-              TextButton(
-                onPressed: controller.busy ? null : controller.load,
-                child: Text(s.retry),
-              ),
-              if (issue == NetworkIssue.invalidRecord)
-                TextButton(
-                  onPressed: controller.busy ? null : _forget,
-                  child: Text(s.forget),
+    final dangerStyle = TextButton.styleFrom(foregroundColor: palette.danger);
+    return SectionCard(
+      title: s.savedNetwork,
+      subtitle: s.savedNetworkHelp,
+      icon: Icons.bookmark_outline_rounded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (controller.busy) ...[
+            const LinearProgressIndicator(),
+            const SizedBox(height: 12),
+          ],
+          if (controller.loadIssue case final issue?) ...[
+            StatusBanner(
+              message: networkIssueText(s, issue),
+              tone: BannerTone.danger,
+              announce: false,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  onPressed: controller.busy ? null : controller.load,
+                  icon: const Icon(Icons.refresh_rounded, size: 20),
+                  label: Text(s.retry),
                 ),
-            ] else if (saved != null) ...[
-              Text(saved.ssid),
-              Wrap(
-                spacing: 8,
-                children: [
-                  TextButton(
-                    onPressed: controller.busy ? null : () => _restore(saved),
-                    child: Text(s.loadSaved),
-                  ),
-                  TextButton(
+                if (issue == NetworkIssue.invalidRecord)
+                  TextButton.icon(
+                    style: dangerStyle,
                     onPressed: controller.busy ? null : _forget,
-                    child: Text(s.forget),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                    label: Text(s.forget),
+                  ),
+              ],
+            ),
+          ] else if (saved != null) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainer.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: colors.outlineVariant),
+              ),
+              child: Row(
+                children: [
+                  IconBadge(
+                    icon: Icons.wifi_rounded,
+                    size: 40,
+                    background: palette.successContainer,
+                    color: palette.success,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      saved.ssid,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  ExcludeSemantics(
+                    child: Icon(
+                      saved.security == WifiSecurity.personal
+                          ? Icons.lock_rounded
+                          : Icons.lock_open_rounded,
+                      size: 18,
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
-            ] else
-              Semantics(
-                liveRegion: _forgot,
-                child: Text(_forgot ? s.forgotten : s.nothingSaved),
-              ),
-            if (_forgetIssue case final issue?)
-              Semantics(
-                liveRegion: true,
-                child: Text(networkIssueText(s, issue)),
-              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: controller.busy ? null : () => _restore(saved),
+                  icon: const Icon(Icons.download_rounded, size: 20),
+                  label: Text(s.loadSaved),
+                ),
+                TextButton.icon(
+                  style: dangerStyle,
+                  onPressed: controller.busy ? null : _forget,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                  label: Text(s.forget),
+                ),
+              ],
+            ),
+          ] else
+            StatusBanner(
+              message: _forgot ? s.forgotten : s.nothingSaved,
+              tone: _forgot ? BannerTone.success : BannerTone.info,
+              announce: _forgot,
+            ),
+          if (_forgetIssue case final issue?) ...[
+            const SizedBox(height: 12),
+            StatusBanner(
+              message: networkIssueText(s, issue),
+              tone: BannerTone.danger,
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

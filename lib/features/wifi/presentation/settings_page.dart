@@ -31,66 +31,103 @@ class _WifiSettingsPageState extends State<WifiSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
-    final heading = Theme.of(context).textTheme.titleLarge;
     final preferences = context.watch<AppPreferences>();
     return WifiPage(
       title: s.settings,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(s.theme, style: heading),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (mode, label) in [
-                (ThemeMode.system, s.system),
-                (ThemeMode.light, s.light),
-                (ThemeMode.dark, s.dark),
-              ])
-                ChoiceChip(
-                  label: Text(label),
-                  selected: preferences.theme == mode,
-                  onSelected: _saving
-                      ? null
-                      : (selected) {
-                          if (selected) {
-                            _apply(() => preferences.setTheme(mode));
-                          }
-                        },
-                ),
-            ],
+          SectionCard(
+            title: s.theme,
+            subtitle: s.appearanceHelp,
+            icon: Icons.palette_outlined,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (mode, label, icon) in [
+                  (ThemeMode.system, s.system, Icons.brightness_auto_outlined),
+                  (ThemeMode.light, s.light, Icons.light_mode_outlined),
+                  (ThemeMode.dark, s.dark, Icons.dark_mode_outlined),
+                ])
+                  _OptionChip(
+                    label: label,
+                    icon: icon,
+                    selected: preferences.theme == mode,
+                    onSelected: _saving
+                        ? null
+                        : () => _apply(() => preferences.setTheme(mode)),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 24),
-          Text(s.language, style: heading),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (language, label) in [
-                ('en', s.english),
-                ('tr', s.turkish),
-              ])
-                ChoiceChip(
-                  label: Text(label),
-                  selected: preferences.language == language,
-                  onSelected: _saving
-                      ? null
-                      : (selected) {
-                          if (selected) {
-                            _apply(() => preferences.setLanguage(language));
-                          }
-                        },
-                ),
-            ],
+          const SizedBox(height: 16),
+          SectionCard(
+            title: s.language,
+            subtitle: s.languageHelp,
+            icon: Icons.translate_rounded,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (language, label) in [
+                  ('en', s.english),
+                  ('tr', s.turkish),
+                ])
+                  _OptionChip(
+                    label: label,
+                    icon: Icons.language_rounded,
+                    selected: preferences.language == language,
+                    onSelected: _saving
+                        ? null
+                        : () => _apply(() => preferences.setLanguage(language)),
+                  ),
+              ],
+            ),
           ),
-          if (_saving) const LinearProgressIndicator(),
-          if (_failed)
-            Semantics(liveRegion: true, child: Text(s.preferencesError)),
+          if (_saving) ...[
+            const SizedBox(height: 16),
+            const LinearProgressIndicator(),
+          ],
+          if (_failed) ...[
+            const SizedBox(height: 16),
+            StatusBanner(message: s.preferencesError, tone: BannerTone.danger),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// A selectable pill with a leading icon, used for the preference options.
+class _OptionChip extends StatelessWidget {
+  const _OptionChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ChoiceChip(
+      avatar: Icon(
+        selected ? Icons.check_rounded : icon,
+        color: selected ? colors.onPrimary : colors.onSurfaceVariant,
+      ),
+      label: Text(label),
+      selected: selected,
+      onSelected: onSelected == null
+          ? null
+          : (value) {
+              if (value) onSelected!();
+            },
     );
   }
 }
