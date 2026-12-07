@@ -6,9 +6,52 @@ Create a Wi-Fi QR code on your device so a guest can scan it to join. This Flutt
 
 ## Screenshots
 
-| Network details | Guest QR preview |
-| --- | --- |
-| <img src="docs/screenshots/network-form.png" alt="Wi-Fi network form with security, password, and hidden network controls" width="300"> | <img src="docs/screenshots/guest-qr.png" alt="Generated guest Wi-Fi QR code and the optional secure save button" width="300"> |
+<table>
+  <tr>
+    <th></th>
+    <th>Network details</th>
+    <th>Guest QR code</th>
+    <th>Settings</th>
+  </tr>
+  <tr>
+    <th>Light</th>
+    <td><img src="docs/screenshots/en_light_1form.png" alt="Network details form with SSID, security, password, and hidden network controls (English, light theme)" width="240"></td>
+    <td><img src="docs/screenshots/en_light_2qr.png" alt="Generated guest QR code with the secure save option and the saved network card (English, light theme)" width="240"></td>
+    <td><img src="docs/screenshots/en_light_3settings.png" alt="Settings screen with appearance and language choices (English, light theme)" width="240"></td>
+  </tr>
+  <tr>
+    <th>Dark</th>
+    <td><img src="docs/screenshots/en_dark_1form.png" alt="Network details form with SSID, security, password, and hidden network controls (English, dark theme)" width="240"></td>
+    <td><img src="docs/screenshots/en_dark_2qr.png" alt="Generated guest QR code with the secure save option and the saved network card (English, dark theme)" width="240"></td>
+    <td><img src="docs/screenshots/en_dark_3settings.png" alt="Settings screen with appearance and language choices (English, dark theme)" width="240"></td>
+  </tr>
+</table>
+
+<details>
+<summary>Turkish (Türkçe) interface</summary>
+
+<table>
+  <tr>
+    <th></th>
+    <th>Network details</th>
+    <th>Guest QR code</th>
+    <th>Settings</th>
+  </tr>
+  <tr>
+    <th>Light</th>
+    <td><img src="docs/screenshots/tr_light_1form.png" alt="Network details form with SSID, security, password, and hidden network controls (Turkish, light theme)" width="200"></td>
+    <td><img src="docs/screenshots/tr_light_2qr.png" alt="Generated guest QR code with the secure save option and the saved network card (Turkish, light theme)" width="200"></td>
+    <td><img src="docs/screenshots/tr_light_3settings.png" alt="Settings screen with appearance and language choices (Turkish, light theme)" width="200"></td>
+  </tr>
+  <tr>
+    <th>Dark</th>
+    <td><img src="docs/screenshots/tr_dark_1form.png" alt="Network details form with SSID, security, password, and hidden network controls (Turkish, dark theme)" width="200"></td>
+    <td><img src="docs/screenshots/tr_dark_2qr.png" alt="Generated guest QR code with the secure save option and the saved network card (Turkish, dark theme)" width="200"></td>
+    <td><img src="docs/screenshots/tr_dark_3settings.png" alt="Settings screen with appearance and language choices (Turkish, dark theme)" width="200"></td>
+  </tr>
+</table>
+
+</details>
 
 The screenshots use a fictitious network and demonstration credentials.
 
@@ -19,12 +62,13 @@ The screenshots use a fictitious network and demonstration credentials.
 - Save one network on the device by choice. Restore it with the password masked, replace it with confirmation, or forget it.
 - Choose English or Türkçe and Light, Dark, or System appearance from **Settings**.
 - Generate and present the QR code offline.
+- Use a refreshed Material 3 interface with a blue–cyan brand theme in matching light and dark variants.
 
 ## Technology choices
 
 | Technology | Reason |
 | --- | --- |
-| Flutter and Material 3 | Provide accessible form controls and responsive single-column and two-column layouts. |
+| Flutter and Material 3 | Provide accessible form controls and responsive single-column and two-column layouts. A shared theme in `lib/core/theme.dart` defines the light and dark color schemes. |
 | Provider | Shares the saved-network and QR preview state through a small `ChangeNotifier`. |
 | get_it and go_router | Inject the repository and preferences at startup and connect the generator and Settings routes. |
 | qr_flutter | Renders a high-contrast QR code from the validated payload. |
@@ -98,6 +142,7 @@ flutter run
 ## Tests and CI
 
 ```bash
+dart format --output=none --set-exit-if-changed lib/core lib/features lib/main.dart lib/wifi_app.dart test integration_test tool
 flutter analyze
 flutter test --coverage
 dart run tool/check_coverage.dart
